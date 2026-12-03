@@ -25,12 +25,23 @@ module PF
     end
 
     def register(event : Sdl3::Event::Keyboard)
-      lookup = keymap[event.scancode]? || event.scancode
-      key = self[lookup]
+      physical_key = self[event.scancode]
+      if event.repeat?
+        physical_key.repeat = event.repeat?
+      else
+        physical_key.down = event.down?
+      end
+
+      action = keymap[event.scancode]?
+      return unless action
+
+      key = self[action]
       if event.repeat?
         key.repeat = event.repeat?
       else
-        key.down = event.down?
+        # An action stays held until all of its physical aliases are released.
+        down = keymap.any? { |code, name| name == action && self[code].held? }
+        key.down = down if key.held? != down
       end
     end
 
